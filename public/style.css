@@ -1,0 +1,59 @@
+:root {
+  --ink: #0f2a22;
+  --ink-soft: #3d5a51;
+  --paper: #f6f5f1;
+  --card: #ffffff;
+  --line: #e2e0d8;
+  --accent: #0f2a22;
+  --error: #a3361f;
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  color: var(--ink);
+  background: var(--paper);
+}
+* { box-sizing: border-box; }
+body { margin: 0; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+
+.wordmark { font-weight: 500; letter-spacing: 0.45em; font-size: 15px; }
+.bar { position: sticky; top: 0; z-index: 2; background: var(--card); border-bottom: 1px solid var(--line); padding: 14px 18px 0; }
+.bar .sub { font-size: 13px; color: var(--ink-soft); margin: 4px 0 12px; }
+.progress { height: 3px; background: var(--line); margin: 0 -18px; }
+.progress .fill { height: 100%; width: 0; background: var(--accent); transition: width 0.4s ease; }
+
+/* client chat */
+body.client { display: flex; flex-direction: column; min-height: 100dvh; }
+#log { flex: 1; width: 100%; max-width: 720px; margin: 0 auto; padding: 20px 16px 8px; display: flex; flex-direction: column; gap: 10px; }
+.msg { max-width: 85%; padding: 10px 14px; border-radius: 16px; line-height: 1.45; font-size: 15px; overflow-wrap: anywhere; }
+.msg p { margin: 0 0 8px; } .msg p:last-child { margin: 0; }
+.msg ul { margin: 4px 0 8px; padding-left: 20px; }
+.msg.assistant { align-self: flex-start; background: var(--card); border: 1px solid var(--line); border-bottom-left-radius: 4px; }
+.msg.client { align-self: flex-end; background: var(--ink); color: #fff; border-bottom-right-radius: 4px; }
+.msg.error { align-self: center; color: var(--error); background: #fbeee9; font-size: 14px; }
+.typing span { display: inline-block; width: 7px; height: 7px; margin: 0 2px; border-radius: 50%; background: var(--ink-soft); animation: blink 1.2s infinite; }
+.typing span:nth-child(2) { animation-delay: 0.2s; } .typing span:nth-child(3) { animation-delay: 0.4s; }
+@keyframes blink { 0%, 80%, 100% { opacity: 0.25; } 40% { opacity: 1; } }
+
+#composer { position: sticky; bottom: 0; display: flex; gap: 8px; align-items: flex-end; width: 100%; max-width: 720px; margin: 0 auto; padding: 10px 12px calc(10px + env(safe-area-inset-bottom)); background: var(--paper); }
+#composer textarea { flex: 1; resize: none; font: inherit; font-size: 16px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--card); color: var(--ink); }
+#composer button, .btn { font: inherit; font-weight: 600; padding: 10px 16px; border: 0; border-radius: 12px; background: var(--ink); color: #fff; cursor: pointer; }
+#composer button:disabled { opacity: 0.5; cursor: default; }
+.attach { display: grid; place-items: center; width: 42px; height: 42px; border-radius: 12px; border: 1px solid var(--line); background: var(--card); cursor: pointer; font-size: 18px; }
+
+/* staff dashboard */
+body.admin main { max-width: 1100px; margin: 0 auto; padding: 20px 18px 60px; }
+.panel { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 16px 18px; margin-bottom: 16px; }
+.panel h2 { font-size: 16px; margin: 0 0 12px; }
+.grid { display: grid; gap: 10px; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); }
+.admin input, .admin textarea { width: 100%; font: inherit; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; }
+.admin label { font-size: 13px; color: var(--ink-soft); display: block; }
+table { width: 100%; border-collapse: collapse; font-size: 14px; }
+th, td { text-align: left; padding: 8px 6px; border-bottom: 1px solid var(--line); vertical-align: top; }
+tr.row { cursor: pointer; } tr.row:hover { background: var(--paper); }
+.pill { display: inline-block; font-size: 12px; padding: 2px 8px; border-radius: 99px; background: var(--paper); border: 1px solid var(--line); }
+.pill.complete, .pill.ready { background: #e3f1ea; border-color: #bcdccb; }
+.pill.failed { background: #fbeee9; border-color: #f0c9bc; }
+.muted { color: var(--ink-soft); font-size: 13px; }
+.brief { white-space: pre-wrap; font-size: 14px; line-height: 1.5; }
+.copy { font-family: ui-monospace, monospace; font-size: 13px; word-break: break-all; }
+dl.answers dt { font-weight: 600; font-size: 13px; margin-top: 8px; }
+dl.answers dd { margin: 2px 0 0; font-size: 14px; }

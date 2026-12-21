@@ -1,0 +1,23 @@
+# One-click deploy on Render (render.com): New > Blueprint > pick this repo.
+# You'll be asked for the secret values; they are stored in Render, never in git.
+services:
+  - type: web
+    name: tunestack-onboarding
+    runtime: node
+    plan: starter            # a persistent disk needs a paid plan
+    buildCommand: npm ci && npm run build
+    startCommand: npm start
+    healthCheckPath: /healthz
+    envVars:
+      - key: ANTHROPIC_API_KEY
+        sync: false
+      - key: ADMIN_PASSWORD
+        sync: false
+      - key: PUBLIC_URL
+        sync: false
+      - key: DATA_DIR
+        value: /var/data
+    disk:
+      name: onboarding-data
+      mountPath: /var/data
+      sizeGB: 1

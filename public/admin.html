@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<meta name="robots" content="noindex" />
+<title>TuneStack · Onboarding dashboard</title>
+<link rel="stylesheet" href="/static/style.css" />
+</head>
+<body class="admin">
+<header class="bar">
+  <div class="wordmark">TUNESTACK</div>
+  <div class="sub">Client onboarding dashboard</div>
+</header>
+<main>
+  <section class="panel">
+    <h2>Invite a new client</h2>
+    <form id="create" class="grid">
+      <div><label>Business name *<input name="clientName" required /></label></div>
+      <div><label>Package quoted (optional)<input name="packageHint" placeholder="e.g. Professional, FJD $2,500" /></label></div>
+      <div style="grid-column: 1 / -1"><label>Notes for the assistant (optional, not shown to client)<textarea name="staffNotes" rows="2" placeholder="e.g. Car rental in Nadi, wants WhatsApp bookings, launch before Easter"></textarea></label></div>
+      <div><button class="btn" type="submit">Create onboarding link</button></div>
+    </form>
+    <p id="newlink" class="copy"></p>
+  </section>
+
+  <section class="panel">
+    <h2>Clients</h2>
+    <table>
+      <thead><tr><th>Client</th><th>Progress</th><th>Status</th><th>Brief</th><th>Flags</th><th>Updated</th></tr></thead>
+      <tbody id="rows"><tr><td colspan="6" class="muted">Loading…</td></tr></tbody>
+    </table>
+  </section>
+
+  <section class="panel" id="detail" hidden></section>
+</main>
+
+<script>
+let SCHEMA = [];
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const when = (iso) => new Date(iso).toLocaleString();
+
+async function api(url, opts) {
+  const r = await fetch(url, opts);
+  const data = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(data.error || r.statusText);
+  return data;
+}
+
+async function loadList() {
+  const list = await api("/api/admin/sessions");
+  document.getElementById("rows").innerHTML = list.length
+    ? list.map((s) => `<tr class="row" data-id="${s.id}">
+        <td>${esc(s.clientName)}</td>
+        <td>${s.progress.done}/${s.progress.total}</td>
+        <td><span class="pill ${s.status}">${s.status.replace("_", " ")}</span></td>
+        <td><span class="pill ${s.briefStatus}">${s.briefStatus}</span></td>
+        <td>${s.flags || ""}</td>
+        <td class="muted">${when(s.updatedAt)}</td></tr>`).join("")
+    : `<tr><td colspan="6" class="muted">No clients yet. Create an onboarding link above.</td></tr>`;
+  document.querySelectorAll("tr.row").forEach((tr) => tr.addEventListener("click", () => openDetail(tr.dataset.id)));
+}
+
+async function openDetail(id) {
+  const s = await api(`/api/admin/sessions/${id}`);
+  const el = document.getElementById("detail");
+  el.hidden = false;
+  const answers = SCHEMA.map((sec) => {
+    const a = s.answers[sec.key] || {};
+    const items = sec.fields.map((f) => `<dt>${esc(f.label)}${f.required ? "" : " <span class='muted'>(optional)</span>"}</dt><dd>${a[f.key] ? esc(a[f.key]) : "<span class='muted'>–</span>"}</dd>`).join("");
+    return `<div><h3 style="font-size:14px;margin:12px 0 0">${esc(sec.title)}</h3><dl class="answers">${items}</dl></div>`;
+  }).join("");
+  const briefBlock =
+    s.briefStatus === "ready" ? `<div class="brief">${esc(s.brief)}</div>
+       <p><a class="btn" href="/api/admin/sessions/${id}/brief.md">Download brief (.md)</a>
+       <button class="btn" id="regen">Regenerate</button></p>`
+    : s.briefStatus === "generating" ? `<p class="muted">Writing the brief… refresh in a minute.</p>`
+    : `<p class="muted">${s.briefStatus === "failed" ? "Brief failed: " + esc(s.briefError) : "The brief is written automatically when the client finishes."}</p>
+       <button class="btn" id="regen">Generate brief now</button>`;
+  el.innerHTML = `
+    <h2>${esc(s.clientName)} <span class="pill ${s.status}">${s.status.replace("_", " ")}</span></h2>
+    <p class="muted">Client link (send by WhatsApp or email):</p>
+    <p class="copy">${esc(s.link)}</p>
+    ${s.flags.length ? `<h3 style="font-size:14px">Flagged for the team</h3><ul>${s.flags.map((f) => `<li>${esc(f)}</li>`).join("")}</ul>` : ""}
+    <h3 style="font-size:14px">Project brief</h3>${briefBlock}
+    <h3 style="font-size:14px">Uploads</h3>
+    ${s.uploads.length ? `<ul>${s.uploads.map((u) => `<li><a href="/api/admin/sessions/${id}/uploads/${u.id}">${esc(u.originalName)}</a> <span class="muted">${Math.round(u.bytes / 1024)} KB</span></li>`).join("")}</ul>` : `<p class="muted">None yet.</p>`}
+    <h3 style="font-size:14px">Answers</h3><div class="grid">${answers}</div>
+    <details style="margin-top:14px"><summary>Conversation</summary>
+      ${s.history.map((m) => `<p><strong>${m.role === "client" ? "Client" : "Assistant"}:</strong> ${esc(m.text).replace(/\n/g, "<br>")}</p>`).join("")}
+    </details>`;
+  const regen = document.getElementById("regen");
+  if (regen) regen.onclick = async () => { await api(`/api/admin/sessions/${id}/brief`, { method: "POST" }); openDetail(id); };
+  el.scrollIntoView({ behavior: "smooth" });
+}
+
+document.getElementById("create").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const body = Object.fromEntries(new FormData(e.target));
+  try {
+    const r = await api("/api/admin/sessions", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+    document.getElementById("newlink").textContent = "Send this link to the client: " + r.link;
+    e.target.reset();
+    loadList();
+  } catch (err) { alert(err.message); }
+});
+
+(async () => { SCHEMA = await api("/api/admin/schema"); loadList(); })();
+</script>
+</body>
+</html>

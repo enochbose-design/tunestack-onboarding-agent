@@ -1,0 +1,150 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="robots" content="noindex" />
+<title>TuneStack · Project onboarding</title>
+<link rel="stylesheet" href="/static/style.css" />
+</head>
+<body class="client">
+<header class="bar">
+  <div class="wordmark">TUNESTACK</div>
+  <div class="sub" id="who">Project onboarding</div>
+  <div class="progress" aria-label="Progress"><div class="fill" id="fill"></div></div>
+</header>
+
+<main id="log" aria-live="polite"></main>
+
+<form id="composer" autocomplete="off">
+  <label class="attach" title="Upload logo, photos or documents">
+    <input type="file" id="file" accept="image/*,.pdf,.doc,.docx,.xls,.xlsx,.txt" hidden />
+    <span aria-hidden="true">📎</span><span class="sr">Upload a file</span>
+  </label>
+  <textarea id="text" rows="1" placeholder="Type your answer…" maxlength="4000"></textarea>
+  <button type="submit" id="send">Send</button>
+</form>
+
+<script>
+const id = location.pathname.split("/").pop();
+const log = document.getElementById("log");
+const form = document.getElementById("composer");
+const text = document.getElementById("text");
+const send = document.getElementById("send");
+const fileInput = document.getElementById("file");
+let working = false;
+
+function esc(s) {
+  return s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+}
+// Minimal, safe formatting: **bold**, bullet lines, paragraphs.
+function format(s) {
+  return esc(s)
+    .replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>")
+    .split(/\n{2,}/)
+    .map((p) => {
+      const lines = p.split("\n");
+      if (lines.every((l) => /^\s*([-*•]|\d+\.)\s+/.test(l)))
+        return "<ul>" + lines.map((l) => "<li>" + l.replace(/^\s*([-*•]|\d+\.)\s+/, "") + "</li>").join("") + "</ul>";
+      return "<p>" + lines.join("<br>") + "</p>";
+    })
+    .join("");
+}
+function add(role, body) {
+  const el = document.createElement("div");
+  el.className = "msg " + role;
+  el.innerHTML = role === "assistant" ? format(body) : "<p>" + esc(body).replace(/\n/g, "<br>") + "</p>";
+  log.appendChild(el);
+  el.scrollIntoView({ behavior: "smooth", block: "end" });
+  return el;
+}
+function typing(on) {
+  let t = document.getElementById("typing");
+  if (on && !t) {
+    t = document.createElement("div");
+    t.id = "typing";
+    t.className = "msg assistant typing";
+    t.innerHTML = "<span></span><span></span><span></span>";
+    log.appendChild(t);
+    t.scrollIntoView({ behavior: "smooth", block: "end" });
+  } else if (!on && t) t.remove();
+}
+function setProgress(p) {
+  if (!p) return;
+  document.getElementById("fill").style.width = Math.round((100 * p.done) / p.total) + "%";
+}
+function setWorking(on) {
+  working = on;
+  send.disabled = on;
+  typing(on);
+}
+async function call(url, opts) {
+  setWorking(true);
+  try {
+    const r = await fetch(url, opts);
+    const data = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(data.error || "Something went wrong. Please try again.");
+    if (data.reply) add("assistant", data.reply);
+    setProgress(data.progress);
+    if (data.status === "complete") document.body.classList.add("done");
+    return true;
+  } catch (e) {
+    add("error", e.message);
+    return false;
+  } finally {
+    setWorking(false);
+  }
+}
+
+form.addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const value = text.value.trim();
+  if (!value || working) return;
+  add("client", value);
+  text.value = "";
+  text.style.height = "";
+  const ok = await call(`/api/s/${id}/message`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ text: value }),
+  });
+  if (!ok) text.value = value;
+});
+text.addEventListener("keydown", (e) => {
+  if (e.key === "Enter" && !e.shiftKey && !matchMedia("(pointer: coarse)").matches) {
+    e.preventDefault();
+    form.requestSubmit();
+  }
+});
+text.addEventListener("input", () => {
+  text.style.height = "";
+  text.style.height = Math.min(text.scrollHeight, 160) + "px";
+});
+fileInput.addEventListener("change", async () => {
+  const f = fileInput.files[0];
+  fileInput.value = "";
+  if (!f || working) return;
+  if (f.size > 15 * 1024 * 1024) return add("error", "That file is over 15 MB. Please send a smaller version.");
+  add("client", "📎 " + f.name);
+  const fd = new FormData();
+  fd.append("file", f);
+  await call(`/api/s/${id}/upload`, { method: "POST", body: fd });
+});
+
+(async function init() {
+  const r = await fetch(`/api/s/${id}`);
+  const data = await r.json().catch(() => ({}));
+  if (!r.ok) {
+    add("error", data.error || "This link isn't valid.");
+    form.remove();
+    return;
+  }
+  document.getElementById("who").textContent = data.clientName + " · Project onboarding";
+  for (const m of data.history) add(m.role, m.text);
+  setProgress(data.progress);
+  if (data.status === "complete") document.body.classList.add("done");
+  if (data.history.length === 0) await call(`/api/s/${id}/start`, { method: "POST" });
+})();
+</script>
+</body>
+</html>
